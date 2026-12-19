@@ -4,9 +4,9 @@ Centralized Model Context Protocol gateway for the AHIM application ecosystem.
 
 **Stack:** Node.js 22+, TypeScript, MCP TypeScript SDK v2, Vercel Functions, Neon PostgreSQL.
 
-## What is included
+## Included
 
-- Remote MCP endpoint: `POST/GET/DELETE /api/mcp` using Streamable HTTP.
+- Remote MCP endpoint: `POST/GET/DELETE /api/mcp` using the official MCP SDK v2 Streamable HTTP handler.
 - Health endpoint: `GET /api/health`.
 - Neon registry for integrations, event records, audit logs, and DB-backed rate limits.
 - Separate reader and administrator bearer tokens.
@@ -26,43 +26,18 @@ Centralized Model Context Protocol gateway for the AHIM application ecosystem.
 | `record_integration_event` | No | Yes | Record an application event |
 | `get_audit_summary` | No | Yes | Read administrative audit history |
 
-The initial registry is metadata only. Registering an application does **not** grant access to its database or API. Add a dedicated, authenticated adapter for each application before exposing operational data. Do not put application credentials in registry metadata.
+The registry stores application metadata only. Registering an application does **not** grant access to its database or API. Add a dedicated authenticated adapter for each application before exposing operational data. Never put application credentials in registry metadata.
 
-## 1. Local setup (Windows PowerShell)
+## 1. Neon setup
 
-Install Node.js 22 LTS or newer, then:
-
-```powershell
-cd ahim-mcp-server
-npm install
-Copy-Item .env.example .env
-```
-
-Generate two independent secrets (run twice):
-
-```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-Set the generated values in `.env` as `MCP_READ_TOKEN` and `MCP_ADMIN_TOKEN`. Set `DATABASE_URL` to the Neon connection string. Never commit `.env`.
-
-Run the project locally using Vercel CLI:
-
-```powershell
-npx vercel dev
-```
-
-## 2. Create Neon schema
-
-1. Open Neon Console and select the database/branch intended for AHIM MCP Server.
+1. Open Neon Console and choose the database/branch for AHIM MCP Server.
 2. Open **SQL Editor**.
 3. Paste and run the complete contents of `db/schema.sql`.
-4. Confirm the required AHIM tables exist.
-5. Copy the connection string from Neon **Connect**. Use the pooled connection string for serverless runtime where available.
+4. Copy the connection string from Neon **Connect**. Use the pooled connection string for serverless runtime where available.
 
-## 3. Configure Vercel
+## 2. Vercel environment variables
 
-Connect this repository to a Vercel project named `ahim-mcp-server`. Set these Environment Variables for the environments you use:
+Set the following for Production, Preview, and Development as appropriate:
 
 | Name | Value |
 |---|---|
@@ -72,33 +47,47 @@ Connect this repository to a Vercel project named `ahim-mcp-server`. Set these E
 | `MCP_ALLOWED_ORIGINS` | Comma-separated browser origins; optional for server-to-server clients |
 | `APP_ENV` | `production` |
 
-Do not commit `.env` or expose tokens in logs, source code, or tool arguments. Redeploy after changing environment variables.
-
-## 4. Verify deployment
-
-Open `https://YOUR-DEPLOYMENT.vercel.app/api/health`. The service should report `status: ok` and database `connected` after Neon is configured.
-
-Connect an MCP client to `https://YOUR-DEPLOYMENT.vercel.app/api/mcp` using an HTTP Authorization header:
-
-```text
-Authorization: Bearer YOUR_MCP_READ_TOKEN
-```
-
-Use `MCP_ADMIN_TOKEN` only for authorized administrative operations.
-
-## 5. Run checks
+Generate two independent tokens locally (run twice):
 
 ```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Never commit `.env` or paste tokens into prompts, source code, or logs.
+
+## 3. Deploy
+
+The repository is connected to Vercel. Pushes to `main` trigger a deployment. Vercel Functions use Node.js 22 and the Singapore region (`sin1`).
+
+## 4. Verify
+
+Open `https://ahim-mcp-server.vercel.app/api/health`. It should report `status: ok` and database `connected` after the Neon variables and schema are configured.
+
+MCP endpoint:
+
+`https://ahim-mcp-server.vercel.app/api/mcp`
+
+Authentication header:
+
+`Authorization: Bearer YOUR_MCP_READ_TOKEN`
+
+Use the admin token only for trusted administrative operations.
+
+## 5. Local checks
+
+```powershell
+npm install
 npm test
 npm run typecheck
+npx vercel dev
 ```
 
 ## Security and production notes
 
-- Use separate read and admin tokens, and rotate them immediately if exposed.
+- Use separate read and admin tokens; rotate immediately if exposed.
 - Use a dedicated Neon database/branch and least-privilege database role.
 - Rate limiting uses a Neon-backed per-minute bucket.
-- Keep integration URLs HTTPS-only. The registry stores metadata and must not become an arbitrary URL fetch proxy.
+- Keep integration URLs HTTPS-only. The registry must not become an arbitrary URL fetch proxy.
 - Avoid placing student personal data, passwords, API keys, or sensitive payloads in event metadata.
 - Before connecting school data, add application-specific adapters with explicit scopes, tenant boundaries, row-level authorization, data minimization, and audit trails.
 - Do not expose student records through generic SQL/query tools.
