@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { getDb } from './db.js';
 import type { McpRole } from './security.js';
+import { getRaportIntegrationStatus } from './raport-adapter.js';
 
 function textResult(value: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] };
@@ -156,6 +157,22 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
       FROM ahim_audit_logs ORDER BY created_at DESC LIMIT ${limit}
     `) as unknown as Record<string, any>[];
     return textResult({ count: rows.length, audit: rows });
+  });
+
+
+  server.registerTool('raport_integration_status', {
+    description: 'Memeriksa koneksi terautentikasi AHIM ke Raport Integrasi 2026. Hanya metadata layanan dan status bridge; tidak mengembalikan data siswa, PIN, atau nilai.',
+    inputSchema: z.object({})
+  }, async () => {
+    try {
+      return textResult(await getRaportIntegrationStatus());
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Adapter Raport tidak tersedia.';
+      return {
+        isError: true,
+        content: [{ type: 'text' as const, text: JSON.stringify({ service: 'Raport Integrasi 2026', adapter: 'ahim-v1', status: 'unavailable', message }) }]
+      };
+    }
   });
 
   return server;
