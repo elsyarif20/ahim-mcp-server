@@ -25,8 +25,11 @@ Centralized Model Context Protocol gateway for the AHIM application ecosystem.
 | `update_integration_status` | No | Yes | Change application status |
 | `record_integration_event` | No | Yes | Record an application event |
 | `get_audit_summary` | No | Yes | Read administrative audit history |
+| `raport_integration_status` | Yes | Yes | Check authenticated Raport adapter status (metadata only) |
 
 The registry stores application metadata only. Registering an application does **not** grant access to its database or API. Add a dedicated authenticated adapter for each application before exposing operational data. Never put application credentials in registry metadata.
+
+The Raport adapter exposes **status metadata only**. It does not return student identities, PINs, grades, or report contents. Operational academic-data tools require a separate user-scoped authorization design and a configured Raport data bridge; do not expose them through generic MCP tools.
 
 ## 1. Neon setup
 
