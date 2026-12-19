@@ -10,7 +10,8 @@
     "dev": "vercel dev",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "db:check": "tsx scripts/db-check.ts"
+    "db:check": "tsx scripts/db-check.ts",
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
