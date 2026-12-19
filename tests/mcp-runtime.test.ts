@@ -35,7 +35,8 @@ describe('AHIM MCP runtime contract', () => {
       'list_recent_events',
       'record_integration_event',
       'register_integration',
-      'update_integration_status'
+      'update_integration_status',
+      'raport_integration_status'
     ]);
   });
 
