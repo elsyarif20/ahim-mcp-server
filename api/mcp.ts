@@ -1,14 +1,48 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createHash } from 'node:crypto';
 import { createAhimMcpServer } from '../src/lib/mcp.js';
 import { getDb } from '../src/lib/db.js';
 import { authenticateBearer, isAllowedOrigin, tokenFingerprint, validHostHeader } from '../src/lib/security.js';
 
+export const config = { api: { bodyParser: false } };
+
 const MCP_PATH = '/api/mcp';
 const RATE_LIMIT_PER_MINUTE = 120;
+const MAX_BODY_BYTES = 1_048_576;
 
-function jsonError(status: number, message: string, headers: HeadersInit = {}) {
-  return Response.json({ error: message }, { status, headers });
+function jsonError(res: VercelResponse, status: number, message: string, headers: Record<string, string> = {}) {
+  for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
+  return res.status(status).json({ error: message });
+}
+
+async function readRequestBody(req: VercelRequest): Promise<Buffer | undefined> {
+  if (req.method === 'GET' || req.method === 'HEAD') return undefined;
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += part.length;
+    if (total > MAX_BODY_BYTES) throw new Error('BODY_TOO_LARGE');
+    chunks.push(part);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function toWebRequest(req: VercelRequest): Promise<Request> {
+  const host = req.headers.host ?? 'localhost';
+  const url = new URL(req.url ?? MCP_PATH, `https://${host}`);
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (Array.isArray(value)) headers.set(key, value.join(', '));
+    else if (typeof value === 'string') headers.set(key, value);
+  }
+  const body = await readRequestBody(req);
+  return new Request(url, {
+    method: req.method ?? 'POST',
+    headers,
+    ...(body ? { body } : {})
+  });
 }
 
 async function enforceRateLimit(token: string, request: Request): Promise<boolean> {
@@ -27,67 +61,62 @@ async function enforceRateLimit(token: string, request: Request): Promise<boolea
   return Number(rows[0]?.hits ?? 0) <= RATE_LIMIT_PER_MINUTE;
 }
 
-const mcpHandler = createMcpHandler(({ authInfo }) => {
-  const role = authInfo?.scopes?.includes('admin') ? 'admin' : 'reader';
-  return createAhimMcpServer(role, authInfo?.clientId ?? 'unknown-client');
-});
-
-export default {
-  async fetch(request: Request): Promise<Response> {
-    const origin = request.headers.get('origin');
-    if (request.method === 'OPTIONS') {
-      if (!isAllowedOrigin(origin)) return jsonError(403, 'Origin tidak diizinkan.');
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Session-Id, Last-Event-ID',
-          'Access-Control-Max-Age': '600',
-          ...(origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {})
-        }
-      });
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  let request: Request;
+  try {
+    request = await toWebRequest(req);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'BODY_TOO_LARGE') {
+      return jsonError(res, 413, 'Request body terlalu besar.');
     }
-
-    if (new URL(request.url).pathname !== MCP_PATH) return jsonError(404, 'Not found.');
-    const contentLength = Number(request.headers.get('content-length') ?? '0');
-    if (contentLength > 1_048_576) return jsonError(413, 'Request body terlalu besar.');
-    if (!validHostHeader(request)) return jsonError(400, 'Host header tidak valid.');
-    if (!isAllowedOrigin(origin)) return jsonError(403, 'Origin tidak diizinkan.');
-
-    const authorization = request.headers.get('authorization');
-    const auth = authenticateBearer(authorization);
-    if (!auth) return jsonError(401, 'Bearer token tidak valid atau belum dikonfigurasi.', { 'WWW-Authenticate': 'Bearer' });
-
-    const rawToken = authorization!.slice(7).trim();
-    try {
-      if (!await enforceRateLimit(rawToken, request)) {
-        return jsonError(429, 'Batas permintaan terlampaui. Coba lagi satu menit kemudian.');
-      }
-    } catch (error) {
-      console.error('MCP rate limit check failed:', error);
-      return jsonError(503, 'Pemeriksaan keamanan sementara tidak tersedia.');
-    }
-
-    try {
-      const response = await mcpHandler.fetch(request, {
-        authInfo: {
-          token: tokenFingerprint(rawToken),
-          clientId: auth.clientId,
-          scopes: auth.role === 'admin' ? ['read', 'write', 'admin'] : ['read'],
-          expiresAt: Math.floor(Date.now() / 1000) + 3600
-        }
-      });
-      const headers = new Headers(response.headers);
-      headers.set('Cache-Control', 'no-store');
-      headers.set('X-Content-Type-Options', 'nosniff');
-      if (origin) {
-        headers.set('Access-Control-Allow-Origin', origin);
-        headers.set('Vary', 'Origin');
-      }
-      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-    } catch (error) {
-      console.error('MCP request failed:', error);
-      return jsonError(500, 'Permintaan MCP gagal diproses.');
-    }
+    console.error('Request parsing failed:', error);
+    return jsonError(res, 400, 'Request tidak valid.');
   }
-};
+
+  const origin = request.headers.get('origin');
+  if (request.method === 'OPTIONS') {
+    if (!isAllowedOrigin(origin)) return jsonError(res, 403, 'Origin tidak diizinkan.');
+    if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Mcp-Session-Id, Last-Event-ID');
+    res.setHeader('Access-Control-Max-Age', '600');
+    return res.status(204).end();
+  }
+
+  if (new URL(request.url).pathname !== MCP_PATH) return jsonError(res, 404, 'Not found.');
+  if (!validHostHeader(request)) return jsonError(res, 400, 'Host header tidak valid.');
+  if (!isAllowedOrigin(origin)) return jsonError(res, 403, 'Origin tidak diizinkan.');
+
+  const authorization = request.headers.get('authorization');
+  const auth = authenticateBearer(authorization);
+  if (!auth) return jsonError(res, 401, 'Bearer token tidak valid atau belum dikonfigurasi.', { 'WWW-Authenticate': 'Bearer' });
+
+  const rawToken = authorization!.slice(7).trim();
+  try {
+    if (!await enforceRateLimit(rawToken, request)) {
+      return jsonError(res, 429, 'Batas permintaan terlampaui. Coba lagi satu menit kemudian.');
+    }
+  } catch (error) {
+    console.error('MCP rate limit check failed:', error);
+    return jsonError(res, 503, 'Pemeriksaan keamanan sementara tidak tersedia.');
+  }
+
+  try {
+    const mcpHandler = createMcpHandler(() => createAhimMcpServer(auth.role, auth.clientId));
+    const response = await mcpHandler.fetch(request);
+    res.status(response.status);
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return res.send(bytes);
+  } catch (error) {
+    console.error('MCP request failed:', error);
+    return jsonError(res, 500, 'Permintaan MCP gagal diproses.');
+  }
+}
