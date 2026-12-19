@@ -82,6 +82,20 @@ npm run typecheck
 npx vercel dev
 ```
 
+## 6. Remote MCP smoke test
+
+Run this from a trusted Windows computer with Node.js 22+ and internet access. Use the Reader token from your secure credential store; never commit it or paste it into source files.
+
+```powershell
+$env:MCP_SERVER_URL = "https://ahim-mcp-server.vercel.app/api/mcp"
+$env:MCP_READ_TOKEN = "PASTE_READER_TOKEN_HERE"
+npm install
+npm run mcp:smoke
+Remove-Item Env:MCP_READ_TOKEN
+```
+
+The script verifies the remote MCP handshake, discovers all eight tools, calls the live status and integration registry tools, and confirms that a Reader token cannot invoke an administrator-only operation.
+
 ## Security and production notes
 
 - Use separate read and admin tokens; rotate immediately if exposed.
