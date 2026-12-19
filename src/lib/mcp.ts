@@ -27,7 +27,7 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
     inputSchema: z.object({})
   }, async () => {
     const sql = getDb();
-    const rows = await sql`SELECT NOW() AS server_time, current_database() AS database_name`;
+    const rows = (await sql`SELECT NOW() AS server_time, current_database() AS database_name`) as unknown as Record<string, any>[];
     return textResult({ service: 'AHIM MCP Server', status: 'ok', database: rows[0] });
   });
 
@@ -40,13 +40,13 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
     })
   }, async ({ status, category, limit }) => {
     const sql = getDb();
-    const rows = await sql`
+    const rows = (await sql`
       SELECT slug, name, description, category, base_url, status, capabilities, created_at, updated_at
       FROM ahim_integrations
       WHERE (${status ?? null}::text IS NULL OR status = ${status ?? null})
         AND (${category ?? null}::text IS NULL OR category = ${category ?? null})
       ORDER BY name ASC LIMIT ${limit}
-    `;
+    `) as unknown as Record<string, any>[];
     return textResult({ count: rows.length, integrations: rows });
   });
 
@@ -55,10 +55,10 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
     inputSchema: z.object({ slug: z.string().min(2).max(63) })
   }, async ({ slug }) => {
     const sql = getDb();
-    const rows = await sql`
+    const rows = (await sql`
       SELECT slug, name, description, category, base_url, status, capabilities, metadata, created_at, updated_at
       FROM ahim_integrations WHERE slug = ${slug} LIMIT 1
-    `;
+    `) as unknown as Record<string, any>[];
     return textResult(rows[0] ?? { error: 'Integrasi tidak ditemukan', slug });
   });
 
@@ -75,11 +75,11 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
   }, async ({ slug, name, description, category, baseUrl, capabilities }) => {
     requireAdmin(role);
     const sql = getDb();
-    const rows = await sql`
+    const rows = (await sql`
       INSERT INTO ahim_integrations (slug, name, description, category, base_url, capabilities, created_by)
       VALUES (${slug}, ${name}, ${description}, ${category}, ${baseUrl ?? null}, ${JSON.stringify(capabilities)}::jsonb, ${clientId})
       RETURNING id, slug, name, description, category, base_url, status, capabilities, created_at
-    `;
+    `) as unknown as Record<string, any>[];
     await writeAudit(clientId, 'integration.register', 'integration', String(rows[0].id), { slug, category });
     return textResult(rows[0]);
   });
@@ -93,11 +93,11 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
   }, async ({ slug, status }) => {
     requireAdmin(role);
     const sql = getDb();
-    const rows = await sql`
+    const rows = (await sql`
       UPDATE ahim_integrations SET status = ${status}, updated_at = NOW()
       WHERE slug = ${slug}
       RETURNING id, slug, name, status, updated_at
-    `;
+    `) as unknown as Record<string, any>[];
     if (!rows[0]) return textResult({ error: 'Integrasi tidak ditemukan', slug });
     await writeAudit(clientId, 'integration.status.update', 'integration', String(rows[0].id), { status });
     return textResult(rows[0]);
@@ -113,13 +113,13 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
   }, async ({ slug, eventType, payload }) => {
     requireAdmin(role);
     const sql = getDb();
-    const rows = await sql`SELECT id FROM ahim_integrations WHERE slug = ${slug} LIMIT 1`;
+    const rows = (await sql`SELECT id FROM ahim_integrations WHERE slug = ${slug} LIMIT 1`) as unknown as Record<string, any>[];
     if (!rows[0]) return textResult({ error: 'Integrasi tidak ditemukan', slug });
-    const events = await sql`
+    const events = (await sql`
       INSERT INTO ahim_integration_events (integration_id, event_type, actor, payload)
       VALUES (${rows[0].id}, ${eventType}, ${clientId}, ${JSON.stringify(payload)}::jsonb)
       RETURNING id, event_type, actor, payload, created_at
-    `;
+    `) as unknown as Record<string, any>[];
     await writeAudit(clientId, 'integration.event.record', 'integration', String(rows[0].id), { eventType });
     return textResult(events[0]);
   });
@@ -134,14 +134,14 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
   }, async ({ slug, limit, includePayload }) => {
     if (includePayload) requireAdmin(role);
     const sql = getDb();
-    const rows = await sql`
+    const rows = (await sql`
       SELECT e.id, i.slug, i.name AS integration_name, e.event_type, e.actor,
         CASE WHEN ${includePayload} THEN e.payload ELSE '{}'::jsonb END AS payload, e.created_at
       FROM ahim_integration_events e
       JOIN ahim_integrations i ON i.id = e.integration_id
       WHERE (${slug ?? null}::text IS NULL OR i.slug = ${slug ?? null})
       ORDER BY e.created_at DESC LIMIT ${limit}
-    `;
+    `) as unknown as Record<string, any>[];
     return textResult({ count: rows.length, events: rows });
   });
 
@@ -151,10 +151,10 @@ export function createAhimMcpServer(role: McpRole, clientId: string) {
   }, async ({ limit }) => {
     requireAdmin(role);
     const sql = getDb();
-    const rows = await sql`
+    const rows = (await sql`
       SELECT id, actor, action, resource_type, resource_id, metadata, created_at
       FROM ahim_audit_logs ORDER BY created_at DESC LIMIT ${limit}
-    `;
+    `) as unknown as Record<string, any>[];
     return textResult({ count: rows.length, audit: rows });
   });
 
