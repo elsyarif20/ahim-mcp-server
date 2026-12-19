@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101b35">
+  <meta name="description" content="AHIM MCP Server — pusat integrasi layanan aplikasi AHIM.">
+  <title>AHIM MCP Server</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1224;--panel:#111d36;--line:#263958;--text:#edf3ff;--muted:#9fb0cc;--blue:#79a9ff;--green:#51d6a0}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#19325c 0,transparent 42%),var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.wrap{max-width:1040px;margin:0 auto;padding:40px 22px 56px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:64px}.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.03em}.mark{display:grid;place-items:center;width:42px;height:42px;border:1px solid #5575ac;border-radius:13px;background:#172b4d;color:#a9c8ff;font-weight:850}
+    .tag{padding:6px 11px;border:1px solid #2e7b62;border-radius:999px;color:#91f1c6;background:#12342d;font-size:12px;font-weight:700}
+    .hero{max-width:760px;margin-bottom:34px}.eyebrow{color:#94b8ff;font-size:12px;font-weight:800;letter-spacing:.17em;text-transform:uppercase}.hero h1{font-size:clamp(38px,7vw,64px);line-height:1.05;letter-spacing:-.045em;margin:14px 0 18px}.hero p{font-size:18px;color:var(--muted);max-width:690px;margin:0}
+    .status{display:flex;align-items:center;gap:12px;margin:30px 0 36px;padding:16px 18px;background:rgba(17,29,54,.82);border:1px solid var(--line);border-radius:16px}
+    .dot{width:10px;height:10px;border-radius:50%;background:#8898b3;box-shadow:0 0 0 5px rgba(136,152,179,.12)}.dot.ok{background:var(--green);box-shadow:0 0 0 5px rgba(81,214,160,.12)}.status strong{display:block}.status small{display:block;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{padding:22px;background:rgba(17,29,54,.88);border:1px solid var(--line);border-radius:18px;min-width:0}.card h2{font-size:18px;margin:0 0 8px}.card p{color:var(--muted);margin:0 0 16px;font-size:14px}.endpoint{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#091326;border:1px solid #263958;border-radius:10px;padding:11px 12px;font:13px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.endpoint span{min-width:0}.copy{flex:none;border:1px solid #456596;background:#1b345b;color:#e6efff;border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:700}.copy:hover{background:#254678}
+    .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:26px;color:var(--muted);font-size:14px}footer{border-top:1px solid var(--line);margin-top:52px;padding-top:20px;color:#8192af;font-size:13px}
+    @media(max-width:680px){.wrap{padding-top:24px}header{margin-bottom:42px}.grid{grid-template-columns:1fr}.hero p{font-size:16px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="brand"><div class="mark">AH</div><span>AHIM ECOSYSTEM</span></div>
+      <span class="tag">MCP SERVICE</span>
+    </header>
+    <section class="hero">
+      <div class="eyebrow">Central integration gateway</div>
+      <h1>AHIM MCP Server</h1>
+      <p>Pusat integrasi untuk menghubungkan aplikasi-aplikasi AHIM melalui Model Context Protocol (MCP), dengan autentikasi terpisah, pencatatan aktivitas, dan database PostgreSQL.</p>
+    </section>
+    <section class="status" aria-live="polite">
+      <span class="dot" id="health-dot"></span>
+      <div><strong id="health-title">Memeriksa status layanan…</strong><small id="health-detail">Menghubungi endpoint health check.</small></div>
+    </section>
+    <section class="grid">
+      <article class="card">
+        <h2>Health Check</h2>
+        <p>Memeriksa layanan dan koneksi database.</p>
+        <div class="endpoint"><span>/api/health</span><button class="copy" data-copy="/api/health">Salin</button></div>
+        <p style="margin:12px 0 0"><a href="/api/health">Buka hasil health check →</a></p>
+      </article>
+      <article class="card">
+        <h2>MCP Endpoint</h2>
+        <p>Endpoint Streamable HTTP untuk klien MCP. Memerlukan Bearer Token.</p>
+        <div class="endpoint"><span id="mcp-url">https://ahim-mcp-server.vercel.app/api/mcp</span><button class="copy" data-copy="https://ahim-mcp-server.vercel.app/api/mcp">Salin</button></div>
+      </article>
+      <article class="card">
+        <h2>Autentikasi</h2>
+        <p>Gunakan Reader Token untuk akses baca. Operasi administratif membutuhkan Admin Token. Simpan token pada credential store klien dan jangan masukkan ke prompt atau repositori.</p>
+      </article>
+      <article class="card">
+        <h2>Dokumentasi & Source</h2>
+        <p>Pelajari daftar tool, konfigurasi, pengujian, dan panduan pengembangan adapter aplikasi.</p>
+        <p style="margin:0"><a href="https://github.com/elsyarif20/ahim-mcp-server" target="_blank" rel="noopener noreferrer">Buka repositori GitHub →</a></p>
+      </article>
+    </section>
+    <nav class="links">
+      <a href="/api/health">Health API</a>
+      <a href="https://github.com/elsyarif20/ahim-mcp-server" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://vercel.com/elsyarif20s-projects/ahim-mcp-server" target="_blank" rel="noopener noreferrer">Vercel Dashboard</a>
+    </nav>
+    <footer>AHIM MCP Server · Node.js · TypeScript · Vercel · Neon PostgreSQL</footer>
+  </main>
+  <script>
+    async function checkHealth(){
+      const dot=document.getElementById('health-dot');
+      const title=document.getElementById('health-title');
+      const detail=document.getElementById('health-detail');
+      try{
+        const response=await fetch('/api/health',{cache:'no-store'});
+        const data=await response.json();
+        if(!response.ok||data.status!=='ok') throw new Error('Layanan atau database belum sehat.');
+        dot.classList.add('ok');
+        title.textContent='Layanan beroperasi normal';
+        detail.textContent='Database '+data.database.status+' · latensi '+data.database.latencyMs+' ms';
+      }catch(error){
+        title.textContent='Status layanan belum dapat dipastikan';
+        detail.textContent='Buka Health Check untuk melihat detail pemeriksaan.';
+      }
+    }
+    document.querySelectorAll('[data-copy]').forEach(button=>{
+      button.addEventListener('click',async()=>{
+        const original=button.textContent;
+        try{await navigator.clipboard.writeText(button.dataset.copy);button.textContent='Tersalin';}
+        catch{button.textContent='Gagal menyalin';}
+        setTimeout(()=>button.textContent=original,1500);
+      });
+    });
+    checkHealth();
+  </script>
+</body>
+</html>
