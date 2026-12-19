@@ -41,7 +41,7 @@ async function toWebRequest(req: VercelRequest): Promise<Request> {
   return new Request(url, {
     method: req.method ?? 'POST',
     headers,
-    ...(body ? { body } : {})
+    ...(body ? { body: body.toString('utf8') } : {})
   });
 }
 
@@ -51,13 +51,13 @@ async function enforceRateLimit(token: string, request: Request): Promise<boolea
   const tokenHash = createHash('sha256').update(token).digest('hex').slice(0, 16);
   const ipHash = createHash('sha256').update(ip).digest('hex').slice(0, 16);
   const bucket = `${tokenHash}:${ipHash}`;
-  const rows = await sql`
+  const rows = (await sql`
     INSERT INTO ahim_mcp_rate_limits (bucket_key, window_start, hits)
     VALUES (${bucket}, date_trunc('minute', NOW()), 1)
     ON CONFLICT (bucket_key, window_start)
     DO UPDATE SET hits = ahim_mcp_rate_limits.hits + 1
     RETURNING hits
-  `;
+  `) as unknown as Record<string, any>[];
   return Number(rows[0]?.hits ?? 0) <= RATE_LIMIT_PER_MINUTE;
 }
 
