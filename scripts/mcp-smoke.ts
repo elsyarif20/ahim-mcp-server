@@ -34,7 +34,8 @@ async function main() {
       'update_integration_status',
       'record_integration_event',
       'list_recent_events',
-      'get_audit_summary'
+      'get_audit_summary',
+      'raport_integration_status'
     ];
     const names = new Set(tools.map((tool) => tool.name));
     const missing = required.filter((name) => !names.has(name));
@@ -69,6 +70,23 @@ async function main() {
       throw new Error('Registry belum mengembalikan lima aplikasi awal.');
     }
     console.log(`PASS: registry returned ${registryData.count} integrations`);
+
+    const raport = await client.callTool({
+      name: 'raport_integration_status',
+      arguments: {}
+    });
+    if (raport.isError) throw new Error(`raport_integration_status gagal: ${firstText(raport)}`);
+    const raportData = JSON.parse(firstText(raport)) as {
+      service?: string;
+      adapter?: string;
+      authentication?: string;
+      status?: string;
+      backend?: { dataBridgeConfigured?: boolean };
+    };
+    if (raportData.service !== 'Raport Integrasi 2026' || raportData.adapter !== 'ahim-v1' || raportData.authentication !== 'verified') {
+      throw new Error('Kontrak adapter Raport tidak sesuai.');
+    }
+    console.log(`PASS: Raport adapter authenticated; data bridge configured=${Boolean(raportData.backend?.dataBridgeConfigured)}`);
 
     const denied = await client.callTool({
       name: 'get_audit_summary',
